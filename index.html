@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ColorNote — Notes</title>
+<style>
+  :root {
+    --bg: #f4f5f8; --panel: #ffffff; --ink: #202333; --muted: #7b8192;
+    --line: #e7e9ef; --accent: #6257e8; --accent-soft: #eeecff;
+    --shadow: 0 12px 35px rgba(35, 38, 65, .07);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, input { font: inherit; }
+  .app { max-width: 1120px; margin: 0 auto; padding: 34px 24px; }
+  header { display:flex; align-items:center; justify-content:space-between; margin-bottom:26px; }
+  .brand { display:flex; align-items:center; gap:12px; font-size:21px; font-weight:750; letter-spacing:-.5px; }
+  .logo { display:grid; place-items:center; width:38px; height:38px; border-radius:12px;
+    color:white; background:linear-gradient(135deg,#7568f4,#4e45c8); font-size:20px; }
+  .header-note { color:var(--muted); font-size:13px; }
+  .layout { display:grid; grid-template-columns:290px minmax(0,1fr); gap:22px; }
+  .sidebar,.editor-panel { background:var(--panel); border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow); }
+  .sidebar { padding:18px; min-height:640px; }
+  .side-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:15px; }
+  h2 { font-size:14px; margin:0; letter-spacing:.02em; }
+  .new-btn { border:0; background:var(--accent); color:white; border-radius:10px; padding:9px 12px; cursor:pointer; font-weight:650; }
+  .search { width:100%; padding:11px 12px; border:1px solid var(--line); background:#fafaff; border-radius:10px; outline:none; margin-bottom:14px; }
+  .search:focus,.title-input:focus { border-color:#aaa3ff; box-shadow:0 0 0 3px var(--accent-soft); }
+  .notes-list { display:flex; flex-direction:column; gap:7px; }
+  .note-item { text-align:left; width:100%; padding:12px; border:1px solid transparent; border-radius:12px; background:transparent; cursor:pointer; color:inherit; }
+  .note-item:hover { background:#f8f8fc; }
+  .note-item.active { background:var(--accent-soft); border-color:#e0ddff; }
+  .note-name { display:block; font-weight:700; margin-bottom:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .note-preview { display:block; color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .empty-list { color:var(--muted); font-size:13px; padding:18px 8px; text-align:center; }
+  .editor-panel { padding:30px 34px; min-height:640px; display:flex; flex-direction:column; }
+  .toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:18px; border-bottom:1px solid var(--line); }
+  .save-state { color:var(--muted); font-size:12px; }
+  .delete-btn { border:1px solid var(--line); color:#777d8d; background:white; border-radius:9px; padding:8px 11px; cursor:pointer; }
+  .delete-btn:hover { color:#c0394b; border-color:#f0cbd0; }
+  .title-input { width:100%; border:1px solid transparent; outline:none; border-radius:10px; padding:10px 8px; margin:20px 0 10px; font-size:29px; font-weight:750; letter-spacing:-.8px; color:var(--ink); }
+  .title-input::placeholder { color:#c2c5d0; }
+  .editor { flex:1; min-height:390px; outline:none; padding:14px 8px; color:#3b4050; font-size:16px; line-height:1.9; overflow-wrap:anywhere; }
+  .editor:empty:before { content:"Start writing your note here..."; color:#b7bbc7; pointer-events:none; }
+  .editor span[data-random-word="true"] { font-weight: inherit; }
+  .hint { border-top:1px solid var(--line); padding-top:14px; color:var(--muted); font-size:12px; display:flex; justify-content:space-between; gap:12px; }
+  .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#40b98b; margin-right:6px; }
+  @media (max-width:720px) {
+    .app { padding:18px 12px; } .layout { grid-template-columns:1fr; }
+    .sidebar { min-height:auto; } .editor-panel { min-height:540px; padding:20px 17px; }
+    .notes-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .header-note { display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><div class="logo">✎</div> ColorNote</div>
+    <div class="header-note">A little color for every thought.</div>
+  </header>
+  <main class="layout">
+    <aside class="sidebar">
+      <div class="side-top"><h2>YOUR NOTES</h2><button class="new-btn" id="newNote">＋ New</button></div>
+      <input class="search" id="search" type="search" placeholder="Search notes..." aria-label="Search notes">
+      <div class="notes-list" id="notesList"></div>
+    </aside>
+    <section class="editor-panel">
+      <div class="toolbar">
+        <div class="save-state" id="saveState"><span class="dot"></span>Saved on this device</div>
+        <button class="delete-btn" id="deleteNote">Delete note</button>
+      </div>
+      <input class="title-input" id="noteTitle" placeholder="Untitled note" maxlength="100" aria-label="Note title">
+      <div class="editor" id="noteBody" contenteditable="true" spellcheck="true" role="textbox" aria-label="Note text" aria-multiline="true"></div>
+      <div class="hint">
+        <span>Tip: press Space to give the next word a new random color.</span>
+        <span id="wordCount">0 words</span>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+(() => {
+  const STORAGE_KEY = "colornote-notes-v1";
+  const listEl = document.getElementById("notesList");
+  const titleEl = document.getElementById("noteTitle");
+  const bodyEl = document.getElementById("noteBody");
+  const searchEl = document.getElementById("search");
+  const saveState = document.getElementById("saveState");
+  const wordCount = document.getElementById("wordCount");
+  let notes = [];
+  let activeId = null;
+  let saveTimer;
+
+  const makeId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
+  const randomColor = () => {
+    // Choose vivid, readable colors rather than very pale shades.
+    const hue = Math.floor(Math.random() * 360);
+    return `hsl(${hue} 68% 40%)`;
+  };
+  const plainText = html => {
+    const node = document.createElement("div");
+    node.innerHTML = html || "";
+    return node.textContent || "";
+  };
+  const preview = text => text.replace(/\s+/g, " ").trim() || "No text yet";
+
+  function loadNotes() {
+    try { notes = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
+    catch { notes = []; }
+    if (!Array.isArray(notes)) notes = [];
+    if (!notes.length) {
+      notes = [{ id: makeId(), title: "Welcome to ColorNote", body:
+        "Type a word, press Space, and watch the next word get a random color. Your notes are saved automatically in this browser." , updated: Date.now() }];
+      activeId = notes[0].id;
+      persist();
+    } else activeId = notes[0].id;
+  }
+  function persist() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+    saveState.innerHTML = '<span class="dot"></span>Saved on this device';
+  }
+  function scheduleSave() {
+    saveState.textContent = "Saving…";
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      const note = currentNote();
+      if (note) {
+        note.title = titleEl.value;
+        note.body = bodyEl.innerHTML;
+        note.updated = Date.now();
+      }
+      persist();
+      renderList();
+      updateCount();
+    }, 180);
+  }
+  function currentNote() { return notes.find(note => note.id === activeId); }
+
+  function renderList() {
+    const query = searchEl.value.toLowerCase().trim();
+    listEl.innerHTML = "";
+    const shown = notes.filter(note =>
+      (note.title + " " + plainText(note.body)).toLowerCase().includes(query));
+    if (!shown.length) {
+      listEl.innerHTML = '<div class="empty-list">No matching notes.</div>';
+      return;
+    }
+    shown.sort((a,b) => b.updated - a.updated).forEach(note => {
+      const button = document.createElement("button");
+      button.className = "note-item" + (note.id === activeId ? " active" : "");
+      const name = document.createElement("span");
+      name.className = "note-name";
+      name.textContent = note.title || "Untitled note";
+      const detail = document.createElement("span");
+      detail.className = "note-preview";
+      detail.textContent = preview(plainText(note.body));
+      button.append(name, detail);
+      button.addEventListener("click", () => openNote(note.id));
+      listEl.appendChild(button);
+    });
+  }
+  function openNote(id) {
+    saveCurrent();
+    activeId = id;
+    const note = currentNote();
+    titleEl.value = note?.title || "";
+    bodyEl.innerHTML = note?.body || "";
+    renderList();
+    updateCount();
+  }
+  function saveCurrent() {
+    const note = currentNote();
+    if (!note) return;
+    note.title = titleEl.value;
+    note.body = bodyEl.innerHTML;
+    note.updated = Date.now();
+    persist();
+  }
+  function updateCount() {
+    const text = bodyEl.innerText.trim();
+    const count = text ? text.split(/\s+/).length : 0;
+    wordCount.textContent = `${count} ${count === 1 ? "word" : "words"}`;
+  }
+  function createNote() {
+    saveCurrent();
+    const note = { id: makeId(), title: "", body: "", updated: Date.now() };
+    notes.unshift(note);
+    activeId = note.id;
+    titleEl.value = "";
+    bodyEl.innerHTML = "";
+    persist(); renderList(); updateCount(); titleEl.focus();
+  }
+  function deleteCurrent() {
+    if (!currentNote()) return;
+    if (!confirm("Delete this note? This cannot be undone.")) return;
+    notes = notes.filter(note => note.id !== activeId);
+    if (!notes.length) {
+      const note = { id: makeId(), title: "", body: "", updated: Date.now() };
+      notes.push(note);
+    }
+    activeId = notes[0].id;
+    openNote(activeId);
+    persist(); renderList();
+  }
+
+  // Handle typed characters before the browser inserts them. This is more
+  // reliable than leaving an empty colored span at the caret: some browsers
+  // discard that span or type outside it.
+  let nextWordColor = null;
+
+  bodyEl.addEventListener("beforeinput", event => {
+    if (event.inputType !== "insertText" || typeof event.data !== "string") return;
+    const selection = window.getSelection();
+    if (!selection || !selection.rangeCount || !selection.isCollapsed) return;
+
+    const range = selection.getRangeAt(0);
+    if (!bodyEl.contains(range.startContainer)) return;
+
+    // Let the browser insert the space normally. We only choose the color
+    // here, avoiding a preventDefault + manual DOM insertion on every space.
+    if (event.data === " " || event.data === "\\t") {
+      nextWordColor = randomColor();
+      return;
+    }
+
+    // Color every character in the current word with the same selected color.
+    // The first word remains the normal editor color.
+    if (nextWordColor) {
+      event.preventDefault();
+      const colored = document.createElement("span");
+      colored.dataset.randomWord = "true";
+      colored.style.color = nextWordColor;
+      colored.textContent = event.data;
+      range.insertNode(colored);
+
+      const after = document.createRange();
+      after.setStartAfter(colored);
+      after.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(after);
+      scheduleSave();
+    }
+  });
+
+  titleEl.addEventListener("input", scheduleSave);
+  bodyEl.addEventListener("input", () => { scheduleSave(); updateCount(); });
+  searchEl.addEventListener("input", renderList);
+  document.getElementById("newNote").addEventListener("click", createNote);
+  document.getElementById("deleteNote").addEventListener("click", deleteCurrent);
+  window.addEventListener("beforeunload", saveCurrent);
+
+  loadNotes();
+  openNote(activeId);
+})();
+</script>
+</body>
+</html>
