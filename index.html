@@ -194,17 +194,37 @@
     persist(); renderList(); updateCount(); titleEl.focus();
   }
   function deleteCurrent() {
-    if (!currentNote()) return;
-    if (!confirm("Delete this note? This cannot be undone.")) return;
-    notes = notes.filter(note => note.id !== activeId);
+    // Capture the exact note selected before changing the notes array.
+    const deletingId = activeId;
+    const noteToDelete = currentNote();
+    if (!noteToDelete) return;
+
+    const deletingTitle = noteToDelete.title.trim() || "Untitled note";
+    clearTimeout(saveTimer);
+    saveCurrent();
+
+    if (!confirm(`Delete "${deletingTitle}"? This cannot be undone.`)) return;
+
+    // Remove only the note whose ID was selected when Delete was clicked.
+    notes = notes.filter(note => note.id !== deletingId);
+
+    // Keep the editor usable if the last note was deleted.
     if (!notes.length) {
-      const note = { id: makeId(), title: "", body: "", updated: Date.now() };
-      notes.push(note);
+      notes.push({ id: makeId(), title: "", body: "", updated: Date.now() });
     }
-    activeId = notes[0].id;
-    openNote(activeId);
-    persist(); renderList();
+
+    // Select the most recently updated remaining note, without calling
+    // openNote() (which saves the old editor contents into the new note).
+    const nextNote = [...notes].sort((a, b) => b.updated - a.updated)[0];
+    activeId = nextNote.id;
+    titleEl.value = nextNote.title || "";
+    bodyEl.innerHTML = nextNote.body || "";
+
+    persist();
+    renderList();
+    updateCount();
   }
+
 
   // Handle typed characters before the browser inserts them. This is more
   // reliable than leaving an empty colored span at the caret: some browsers
